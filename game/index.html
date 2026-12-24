@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Starfall Vale — a tiny open world</title>
+<style>body{margin:0;background:#101826;color:#e8eef7;font-family:system-ui,sans-serif;text-align:center}
+canvas{background:#1d2b1f;display:block;margin:8px auto;border:2px solid #3a5a40;border-radius:8px}
+#hud{font-size:15px;padding:6px}</style></head>
+<body><div id="hud">Starfall Vale — WASD / arrow keys to roam, collect 12 fallen stars, avoid the wisps. <span id="score"></span></div>
+<canvas id="c" width="960" height="540"></canvas>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const W=2400,H=1600;let keys={},cam={x:0,y:0};
+let player={x:1200,y:800,r:16,speed:3.4,hp:3,stars:0};
+let stars=[],wisps=[],trees=[],houses=[],started=false,over=false,won=false;
+function rng(seed){return()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648}}
+const rand=rng(20261224);
+for(let i=0;i<12;i++)stars.push({x:120+rand()*(W-240),y:120+rand()*(H-240),got:false});
+for(let i=0;i<7;i++)wisps.push({x:rand()*W,y:rand()*H,a:rand()*6.28});
+for(let i=0;i<160;i++)trees.push({x:rand()*W,y:rand()*H,s:14+rand()*22});
+for(let i=0;i<9;i++)houses.push({x:200+rand()*(W-400),y:200+rand()*(H-400)});
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' ')started=true;if((over||won)&&e.key.toLowerCase()==='r')location.reload()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+function step(){
+ if(started&&!over&&!won){
+  let dx=(keys['d']||keys['arrowright']?1:0)-(keys['a']||keys['arrowleft']?1:0);
+  let dy=(keys['s']||keys['arrowdown']?1:0)-(keys['w']||keys['arrowup']?1:0);
+  const m=Math.hypot(dx,dy)||1;player.x=Math.max(20,Math.min(W-20,player.x+dx/m*player.speed));
+  player.y=Math.max(20,Math.min(H-20,player.y+dy/m*player.speed));
+  for(const s of stars)if(!s.got&&Math.hypot(s.x-player.x,s.y-player.y)<30){s.got=true;player.stars++;if(player.stars>=12)won=true}
+  for(const w of wisps){w.a+= (rand()-0.5)*0.08;const d=Math.hypot(player.x-w.x,player.y-w.y);
+   if(d<340)w.a=Math.atan2(player.y-w.y,player.x-w.x);
+   w.x+=Math.cos(w.a)*1.55;w.y+=Math.sin(w.a)*1.55;
+   if(d<30){player.hp--;w.x+=Math.cos(w.a+3.14)*220;w.y+=Math.sin(w.a+3.14)*220;if(player.hp<=0)over=true}}
+ }
+ cam.x=Math.max(0,Math.min(W-960,player.x-480));cam.y=Math.max(0,Math.min(H-540,player.y-270));
+ draw();requestAnimationFrame(step);
+}
+function draw(){
+ ctx.fillStyle='#22391f';ctx.fillRect(0,0,960,540);
+ ctx.strokeStyle='rgba(255,255,255,0.05)';
+ for(let x=-(cam.x%80);x<960;x+=80){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,540);ctx.stroke()}
+ for(let y=-(cam.y%80);y<540;y+=80){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(960,y);ctx.stroke()}
+ const lake={x:520,y:420};ctx.fillStyle='#2b5f8a';ctx.beginPath();
+ ctx.ellipse(lake.x-cam.x,lake.y-cam.y,260,150,0.4,0,6.29);ctx.fill();
+ for(const h of houses){ctx.fillStyle='#8a6b4a';ctx.fillRect(h.x-cam.x-34,h.y-cam.y-24,68,48);
+  ctx.fillStyle='#a33f2e';ctx.beginPath();ctx.moveTo(h.x-cam.x-42,h.y-cam.y-24);
+  ctx.lineTo(h.x-cam.x,h.y-cam.y-58);ctx.lineTo(h.x-cam.x+42,h.y-cam.y-24);ctx.fill()}
+ for(const t of trees){ctx.fillStyle='#2e5d33';ctx.beginPath();
+  ctx.arc(t.x-cam.x,t.y-cam.y,t.s,0,6.29);ctx.fill();
+  ctx.fillStyle='#3f7d46';ctx.beginPath();ctx.arc(t.x-cam.x-4,t.y-cam.y-5,t.s*0.62,0,6.29);ctx.fill()}
+ for(const s of stars)if(!s.got){ctx.fillStyle='#ffd94d';ctx.font='26px serif';
+  ctx.fillText('★',s.x-cam.x-11,s.y-cam.y+9)}
+ for(const w of wisps){ctx.fillStyle='rgba(150,200,255,0.85)';ctx.beginPath();
+  ctx.arc(w.x-cam.x,w.y-cam.y,15,0,6.29);ctx.fill();
+  ctx.fillStyle='#10233a';ctx.beginPath();ctx.arc(w.x-cam.x-5,w.y-cam.y-3,2.6,0,6.29);
+  ctx.arc(w.x-cam.x+5,w.y-cam.y-3,2.6,0,6.29);ctx.fill()}
+ ctx.fillStyle='#f2c14e';ctx.beginPath();ctx.arc(player.x-cam.x,player.y-cam.y,16,0,6.29);ctx.fill();
+ ctx.fillStyle='#333';ctx.beginPath();ctx.arc(player.x-cam.x-5,player.y-cam.y-4,2.4,0,6.29);
+ ctx.arc(player.x-cam.x+5,player.y-cam.y-4,2.4,0,6.29);ctx.fill();
+ ctx.fillStyle='rgba(0,0,0,0.55)';ctx.fillRect(0,0,960,44);ctx.fillStyle='#fff';ctx.font='18px system-ui';
+ ctx.fillText('★ '+player.stars+'/12    ♥ '+Math.max(0,player.hp)+'    Starfall Vale',16,29);
+ ctx.strokeStyle='#fff';ctx.strokeRect(800,52,144,96);ctx.fillStyle='rgba(0,0,0,0.45)';ctx.fillRect(800,52,144,96);
+ ctx.fillStyle='#ffd94d';for(const s of stars)if(!s.got)ctx.fillRect(800+s.x/W*144-2,52+s.y/H*96-2,4,4);
+ ctx.fillStyle='#f2c14e';ctx.fillRect(800+player.x/W*144-3,52+player.y/H*96-3,6,6);
+ // Compass: an arrow at the player's shoulder pointing to the nearest star.
+ let near=null,nd=1e9;for(const s of stars)if(!s.got){const d=Math.hypot(s.x-player.x,s.y-player.y);if(d<nd){nd=d;near=s}}
+ if(near&&started&&!over&&!won){const a=Math.atan2(near.y-player.y,near.x-player.x);
+  ctx.fillStyle='#ffd94d';ctx.save();ctx.translate(player.x-cam.x,player.y-cam.y);ctx.rotate(a);
+  ctx.beginPath();ctx.moveTo(30,0);ctx.lineTo(20,-6);ctx.lineTo(20,6);ctx.fill();ctx.restore();
+  ctx.font='13px system-ui';ctx.fillText(Math.round(nd/10)+'m',player.x-cam.x+24,player.y-cam.y-20)}
+ document.getElementById('score').textContent='Stars '+player.stars+'/12 · Hearts '+Math.max(0,player.hp);
+ if(!started){ctx.fillStyle='rgba(0,0,0,0.6)';ctx.fillRect(0,0,960,540);ctx.fillStyle='#fff';
+  ctx.font='bold 44px system-ui';ctx.fillText('Starfall Vale',330,230);ctx.font='20px system-ui';
+  ctx.fillText('Roam the vale, gather 12 fallen stars, dodge the wisps.',240,275);
+  ctx.fillText('Press SPACE to start · WASD / arrows to move',300,315)}
+ if(over||won){ctx.fillStyle='rgba(0,0,0,0.65)';ctx.fillRect(0,0,960,540);ctx.fillStyle='#fff';
+  ctx.font='bold 42px system-ui';ctx.fillText(won?'The vale shines again!':'The wisps got you…',270,250);
+  ctx.font='20px system-ui';ctx.fillText('Press R to play again',400,300)}
+}
+step();
+</script></body></html>
